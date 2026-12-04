@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  ApproverTrack,
   AttachmentKind,
   LpjStatus,
   Prisma,
@@ -127,6 +128,22 @@ lpjRouter.post(
       requestId: updated.id,
     });
 
+    if (updated.track === ApproverTrack.FINANCE) {
+      const verifiers = await prisma.user.findMany({
+        where: { role: UserRole.VERIFIER_LPJ, isActive: true },
+        select: { id: true },
+      });
+      for (const verifier of verifiers) {
+        if (verifier.id === updated.approverId) continue;
+        notify({
+          userId: verifier.id,
+          title: "LPJ Finance menunggu verifikasi",
+          body: `${updated.requester.name} mengirim LPJ untuk ${updated.number}.`,
+          requestId: updated.id,
+        });
+      }
+    }
+
     logActivity({
       actorId: req.user!.id,
       action: "SUBMIT_LPJ",
@@ -210,7 +227,8 @@ lpjRouter.post(
     if (user.role === UserRole.MANAGER) {
       throw new HttpError(403, "Manager tidak dapat memverifikasi LPJ");
     }
-    if (user.role !== UserRole.ADMIN && lpj.request.approverId !== user.id) {
+    const isFinanceVerifier = user.canVerifyLpj && lpj.request.track === ApproverTrack.FINANCE;
+    if (user.role !== UserRole.ADMIN && lpj.request.approverId !== user.id && !isFinanceVerifier) {
       throw new HttpError(403, "Anda bukan approver untuk pengajuan ini");
     }
     if (lpj.status !== LpjStatus.MENUNGGU) {

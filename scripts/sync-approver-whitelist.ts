@@ -4,6 +4,7 @@ import {
   APPROVER_WHITELIST,
   DEMOTED_FROM_APPROVER_NIPS,
   LEGACY_TEST_NIPS,
+  LPJ_VERIFIER_WHITELIST,
 } from "../prisma/whitelist-approvers";
 
 const prisma = new PrismaClient();
@@ -63,6 +64,33 @@ async function main() {
       },
     });
     console.log(`Whitelist ${u.nip} | ${u.name} | ${u.role} | ${u.approverTrack}`);
+  }
+
+  for (const row of LPJ_VERIFIER_WHITELIST) {
+    const existing = await prisma.user.findUnique({ where: { nip: row.nip } });
+    if (!existing) {
+      const name = row.nameHint.replace(/\s*\([^)]*\)\s*/g, "").trim() || row.nameHint;
+      const created = await prisma.user.create({
+        data: {
+          nip: row.nip,
+          name,
+          role: UserRole.VERIFIER_LPJ,
+          approverTrack: null,
+          passwordHash,
+          mustChangePassword: true,
+          isActive: true,
+          source: UserSource.MANUAL,
+        },
+      });
+      console.log(`Created verifier LPJ ${created.nip} | ${created.name} (password default)`);
+      continue;
+    }
+
+    const u = await prisma.user.update({
+      where: { nip: row.nip },
+      data: { role: UserRole.VERIFIER_LPJ, approverTrack: null, isActive: true },
+    });
+    console.log(`Verifier LPJ ${u.nip} | ${u.name} | ${u.role}`);
   }
 
   // Turunkan Farhan, Handoyo, dll. agar tidak muncul di dropdown tujuan.

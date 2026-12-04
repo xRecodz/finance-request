@@ -15,6 +15,7 @@ enum UserRole {
   MANAGER
   ADMIN
   IT
+  VERIFIER_LPJ
 }
 
 /// Tujuan pengajuan. Pemohon memilih salah satu jalur saat membuat pengajuan.

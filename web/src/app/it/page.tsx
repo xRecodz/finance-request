@@ -11,6 +11,7 @@ const ROLE_LABEL: Record<UserRole, string> = {
   MANAGER: "Manager",
   ADMIN: "Admin",
   IT: "IT",
+  VERIFIER_LPJ: "Verifikator LPJ",
 };
 
 export default function ItUsersPage() {
@@ -91,6 +92,7 @@ export default function ItUsersPage() {
             <option value="">Semua</option>
             <option value="PEMOHON">Pemohon</option>
             <option value="APPROVER">Approver</option>
+            <option value="VERIFIER_LPJ">Verifikator LPJ</option>
             <option value="MANAGER">Manager</option>
             <option value="IT">IT</option>
             <option value="ADMIN">Admin</option>

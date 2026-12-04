@@ -220,11 +220,18 @@ async function findRequestOr404(id: string) {
 }
 
 function assertCanView(
-  request: { requesterId: string; approverId: string; managerId: string | null; disbursementOfficerId: string | null },
+  request: {
+    requesterId: string;
+    approverId: string;
+    managerId: string | null;
+    disbursementOfficerId: string | null;
+    track: ApproverTrack;
+  },
   user: AuthedRequest["user"]
 ) {
   if (!user) throw new HttpError(401, "Unauthorized");
   if (user.role === UserRole.ADMIN) return;
+  if (user.canVerifyLpj && request.track === ApproverTrack.FINANCE) return;
   if (
     request.requesterId === user.id ||
     request.approverId === user.id ||
@@ -265,6 +272,10 @@ function applyListScope(
     }];
   } else if (user!.role === UserRole.PEMOHON) {
     where.OR = [{ requesterId: user!.id }, { managerId: user!.id }];
+  } else if (user!.role === UserRole.VERIFIER_LPJ) {
+    // Verifikator LPJ hanya melihat pengajuan jalur Finance (non-draft).
+    where.track = ApproverTrack.FINANCE;
+    where.status = { not: RequestStatus.DRAFT };
   } else if (user!.role === UserRole.ADMIN) {
     if (query.approverId) where.approverId = query.approverId;
     if (query.managerId) where.managerId = query.managerId;

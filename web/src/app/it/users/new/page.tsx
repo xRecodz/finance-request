@@ -150,6 +150,7 @@ export default function ItCreateUserPage() {
             >
               <option value="PEMOHON">Pemohon</option>
               <option value="APPROVER">Approver</option>
+              <option value="VERIFIER_LPJ">Verifikator LPJ</option>
               <option value="MANAGER">Manager</option>
               <option value="IT">IT</option>
             </select>

@@ -30,6 +30,17 @@ export const APPROVER_WHITELIST: Array<{
   },
 ];
 
+/**
+ * Verifikator LPJ jalur Finance: boleh melihat pengajuan Finance dan
+ * memverifikasi bukti LPJ yang diunggah pemohon, tanpa menjadi approver.
+ */
+export const LPJ_VERIFIER_WHITELIST: Array<{ nip: string; nameHint: string }> = [
+  {
+    nip: "1511.0.90.00035",
+    nameHint: "Kanti Rahayu (Verifikator LPJ)",
+  },
+];
+
 /** NIP yang sebelumnya approval dan harus diturunkan ke Pemohon. */
 export const DEMOTED_FROM_APPROVER_NIPS = [
   "2510.1.01.79957", // Farhan Nurrahman

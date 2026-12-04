@@ -21,5 +21,6 @@ export async function loadAuthUser(id: string): Promise<AuthUser | null> {
     homeOutletId: user.homeOutletId,
     canApprove: user.role === UserRole.ADMIN || user.role === UserRole.MANAGER || isMappedManagerNip(user.nip) || managerRoute > 0,
     canDisburse: user.role === UserRole.ADMIN || user.role === UserRole.APPROVER || disbursementRoute > 0,
+    canVerifyLpj: user.role === UserRole.ADMIN || user.role === UserRole.VERIFIER_LPJ,
   };
 }

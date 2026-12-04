@@ -63,7 +63,9 @@ function ApprovalRequestsContent() {
 
   useEffect(() => {
     if (!user) return;
-    if (!user.canApprove && user.canDisburse) {
+    if (user.canVerifyLpj && user.role === "VERIFIER_LPJ") {
+      if (statusParam === null) setStatus("LPJ_MENUNGGU");
+    } else if (!user.canApprove && user.canDisburse) {
       setView("approver");
       if (statusParam === null) setStatus(APPROVER_PENDING);
     } else if (user.canApprove && !user.canDisburse) {

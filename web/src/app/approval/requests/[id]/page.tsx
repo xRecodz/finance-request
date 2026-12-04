@@ -143,7 +143,9 @@ export default function ApprovalDetailPage() {
     ? data.disbursementOfficer?.id === user?.id : data.approver?.id === user?.id);
   const showFinanceDecision = data.status === "MENUNGGU_APPROVAL" && !isPureManager && assignedOfficer;
   const showDisburse = data.status === "DISETUJUI" && assignedOfficer;
-  const showLpjVerify = data.status === "LPJ_MENUNGGU" && data.lpj && assignedOfficer;
+  const canVerifyLpj =
+    assignedOfficer || (user?.canVerifyLpj && data.track === "FINANCE");
+  const showLpjVerify = data.status === "LPJ_MENUNGGU" && data.lpj && canVerifyLpj;
   const hasTransferProof = (data.attachments || []).some((file) => file.kind === "BUKTI_TRANSFER");
   const showMissingTransferProof =
     assignedOfficer &&

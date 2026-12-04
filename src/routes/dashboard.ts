@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { RequestStatus, UserRole } from "@prisma/client";
+import { ApproverTrack, RequestStatus, UserRole } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
@@ -51,6 +51,9 @@ function scopeWhere(
     where.OR = [{ approverId: user!.id }, { managerId: user!.id }, { disbursementOfficerId: user!.id }];
   } else if (user!.role === UserRole.PEMOHON) {
     where.OR = [{ requesterId: user!.id }, { managerId: user!.id }];
+  } else if (user!.role === UserRole.VERIFIER_LPJ) {
+    where.track = ApproverTrack.FINANCE;
+    where.status = { not: RequestStatus.DRAFT };
   } else if (user!.role === UserRole.IT) {
     where.requesterId = user!.id;
   }
@@ -72,9 +75,11 @@ dashboardRouter.get(
     const where = scopeWhere(user, from, to, as);
     const asRequester = as === "requester" || (user.role === UserRole.PEMOHON && !user.canApprove);
     const pendingStatuses =
-      as === "manager" || (user.role === UserRole.MANAGER && as !== "approver")
-        ? PENDING_MANAGER_STATUSES
-        : [...PENDING_MANAGER_STATUSES, ...PENDING_APPROVAL_STATUSES];
+      user.role === UserRole.VERIFIER_LPJ
+        ? [RequestStatus.LPJ_MENUNGGU]
+        : as === "manager" || (user.role === UserRole.MANAGER && as !== "approver")
+          ? PENDING_MANAGER_STATUSES
+          : [...PENDING_MANAGER_STATUSES, ...PENDING_APPROVAL_STATUSES];
 
     const [byStatus, amountAgg, pendingCount, missingLpjCount, historyPeers] = await Promise.all([
       prisma.request.groupBy({

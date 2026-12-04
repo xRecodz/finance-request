@@ -1,12 +1,12 @@
 export type Portal = "PEMOHON" | "APPROVAL" | "IT";
 
-export type UserRole = "PEMOHON" | "APPROVER" | "MANAGER" | "ADMIN" | "IT";
+export type UserRole = "PEMOHON" | "APPROVER" | "MANAGER" | "ADMIN" | "IT" | "VERIFIER_LPJ";
 export type ApproverTrack = "DIREKTUR" | "FINANCE";
 export type Opwil = "OPWIL_1" | "OPWIL_2";
 
 export function homePathForRole(role: UserRole): string {
   if (role === "IT" || role === "ADMIN") return "/it";
-  if (role === "APPROVER" || role === "MANAGER") return "/approval";
+  if (role === "APPROVER" || role === "MANAGER" || role === "VERIFIER_LPJ") return "/approval";
   return "/pemohon";
 }
 
@@ -54,6 +54,7 @@ export type AuthUser = {
   homeOutletId: string | null;
   canApprove: boolean;
   canDisburse: boolean;
+  canVerifyLpj: boolean;
   department?: string | null;
   position?: string | null;
 };

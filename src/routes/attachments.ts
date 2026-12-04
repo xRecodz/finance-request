@@ -6,7 +6,7 @@ import { prisma } from "../lib/prisma";
 import { deleteFromR2, getDownloadUrl, getPreviewUrl, isR2Configured } from "../lib/storage";
 import { AuthedRequest, requireAuth, requirePasswordChanged } from "../middleware/auth";
 import { HttpError, asyncHandler } from "../middleware/errorHandler";
-import { UserRole } from "@prisma/client";
+import { ApproverTrack, UserRole } from "@prisma/client";
 import { S3Client } from "@aws-sdk/client-s3";
 import { env } from "../config/env";
 
@@ -18,10 +18,10 @@ async function assertCanViewAttachment(attachmentId: string, user: AuthedRequest
   const file = await prisma.attachment.findUnique({
     where: { id: attachmentId },
     include: {
-      request: { select: { id: true, requesterId: true, approverId: true } },
+      request: { select: { id: true, requesterId: true, approverId: true, track: true } },
       lpj: {
         include: {
-          request: { select: { id: true, requesterId: true, approverId: true } },
+          request: { select: { id: true, requesterId: true, approverId: true, track: true } },
         },
       },
     },
@@ -31,10 +31,14 @@ async function assertCanViewAttachment(attachmentId: string, user: AuthedRequest
   const reqMeta = file.request || file.lpj?.request;
   if (!reqMeta) throw new HttpError(404, "Lampiran tidak terhubung ke pengajuan");
 
+  const isLpjProof =
+    Boolean(file.lpj) && reqMeta.track === ApproverTrack.FINANCE && user!.canVerifyLpj;
+
   if (
     user!.role !== UserRole.ADMIN &&
     reqMeta.requesterId !== user!.id &&
-    reqMeta.approverId !== user!.id
+    reqMeta.approverId !== user!.id &&
+    !isLpjProof
   ) {
     throw new HttpError(403, "Anda tidak berhak melihat lampiran ini");
   }

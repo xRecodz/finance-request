@@ -16,6 +16,7 @@ export type AuthUser = {
   homeOutletId: string | null;
   canApprove: boolean;
   canDisburse: boolean;
+  canVerifyLpj: boolean;
 };
 
 export async function hashPassword(plain: string): Promise<string> {

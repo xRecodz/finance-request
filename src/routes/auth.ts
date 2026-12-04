@@ -42,7 +42,12 @@ authRouter.post(
     // APPROVER / MANAGER / ADMIN boleh masuk portal Pemohon juga (untuk mengajukan dana).
     const authUser = await loadAuthUser(user.id);
     if (!authUser) throw new HttpError(403, "Akun Anda nonaktif");
-    if (portal === "APPROVAL" && !authUser.canApprove && !authUser.canDisburse) {
+    if (
+      portal === "APPROVAL" &&
+      !authUser.canApprove &&
+      !authUser.canDisburse &&
+      !authUser.canVerifyLpj
+    ) {
       throw new HttpError(
         403,
         "Akun ini terdaftar sebagai Pemohon. Silakan masuk lewat pintu Pemohon."
