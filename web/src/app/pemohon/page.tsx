@@ -40,26 +40,43 @@ export default function PemohonDashboard() {
         </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Total Pengajuan" value={String(summary?.cards.totalRequests ?? "—")} />
-        <StatCard label="Menunggu Proses" value={String(summary?.cards.pending ?? "—")} accent="ink" />
-        <StatCard
-          label="Sudah Dicairkan"
-          value={String(summary?.cards.disbursedCount ?? "—")}
-          accent="green"
-        />
-        <StatCard
-          label="Total Dana Diajukan"
-          value={summary ? formatRupiah(summary.cards.requestedNominal) : "—"}
-          hint="Akumulasi nominal pengajuan"
-          accent="red"
-        />
-        <StatCard
-          label="Total Dana Dicairkan"
-          value={summary ? formatRupiah(summary.cards.disbursedNominal) : "—"}
-          hint="Dana yang sudah ditransfer"
-          accent="green"
-        />
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatCard
+            label="Total Pengajuan"
+            value={String(summary?.cards.totalRequests ?? "—")}
+            hint="Seluruh pengajuan Anda"
+          />
+          <StatCard
+            label="Menunggu Proses"
+            value={String(summary?.cards.pending ?? "—")}
+            hint="Sedang dalam antrian approval"
+            accent="ink"
+          />
+          <StatCard
+            label="Sudah Dicairkan"
+            value={String(summary?.cards.disbursedCount ?? "—")}
+            hint="Pengajuan telah ditransfer"
+            accent="green"
+          />
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <StatCard
+            label="Total Dana Diajukan"
+            value={summary ? formatRupiah(summary.cards.requestedNominal) : "—"}
+            hint="Akumulasi nominal pengajuan"
+            accent="red"
+            highlight
+          />
+          <StatCard
+            label="Total Dana Dicairkan"
+            value={summary ? formatRupiah(summary.cards.disbursedNominal) : "—"}
+            hint="Dana yang sudah ditransfer"
+            accent="green"
+            highlight
+          />
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
