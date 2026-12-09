@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { AlertTriangle, FileUp, Upload } from "lucide-react";
+import { AlertTriangle, FileUp, ShieldAlert, Upload } from "lucide-react";
 import { DocumentPreviewPanel } from "@/components/DocumentPreviewPanel";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, ApiError } from "@/lib/api";
@@ -16,6 +16,7 @@ export default function ApprovalDetailPage() {
   const [data, setData] = useState<RequestRow | null>(null);
   const [approvedAmount, setApprovedAmount] = useState("");
   const [note, setNote] = useState("");
+  const [forceNote, setForceNote] = useState("");
   const [disbursementRef, setDisbursementRef] = useState("");
   const [disbursementAmount, setDisbursementAmount] = useState("");
   const [proof, setProof] = useState<File | null>(null);
@@ -66,6 +67,35 @@ export default function ApprovalDetailPage() {
       return;
     }
     await act(`/api/approvals/${params.id}/approve`, { note: note || null });
+  }
+
+  async function onForceApproveManager(e: FormEvent) {
+    e.preventDefault();
+    if (forceNote.trim().length < 3) {
+      setError("Alasan paksa approve manager wajib diisi (minimal 3 karakter)");
+      return;
+    }
+    const amount = parseLocaleNumber(approvedAmount);
+    if (!Number.isFinite(amount) || amount < 0) {
+      setError("Nominal disetujui harus berupa angka (boleh pakai koma/titik ribuan)");
+      return;
+    }
+    const managerName = data?.manager?.name || "Manager";
+    if (
+      !window.confirm(
+        `Yakin ingin memaksa approve tahap ${managerName} dan langsung meneruskan ke tahap pencairan?`
+      )
+    ) {
+      return;
+    }
+    if (
+      await act(`/api/approvals/${params.id}/force-approve-manager`, {
+        approvedAmount: amount,
+        note: forceNote.trim(),
+      })
+    ) {
+      setForceNote("");
+    }
   }
 
   async function onReject() {
@@ -141,6 +171,15 @@ export default function ApprovalDetailPage() {
   const showManagerDecision = data.status === "MENUNGGU_MANAGER" && canActAsAssignedManager;
   const assignedOfficer = user?.role === "ADMIN" || (data.workflowVersion && data.workflowVersion >= 2
     ? data.disbursementOfficer?.id === user?.id : data.approver?.id === user?.id);
+  const canForceApproveManager =
+    data.status === "MENUNGGU_MANAGER" &&
+    !isPureManager &&
+    (user?.role === "ADMIN" ||
+      ((data.disbursementOfficer?.id === user?.id || data.approver?.id === user?.id) &&
+        Boolean(user?.canDisburse || user?.role === "APPROVER")));
+  const showForceManagerApprove =
+    canForceApproveManager &&
+    (!showManagerDecision || user?.role === "ADMIN");
   const showFinanceDecision = data.status === "MENUNGGU_APPROVAL" && !isPureManager && assignedOfficer;
   const showDisburse = data.status === "DISETUJUI" && assignedOfficer;
   const canVerifyLpj =
@@ -151,6 +190,9 @@ export default function ApprovalDetailPage() {
     assignedOfficer &&
     ["DICAIRKAN", "LPJ_MENUNGGU", "LPJ_DITOLAK", "SELESAI"].includes(data.status) &&
     !hasTransferProof;
+  const parsedDisbursement = parseLocaleNumber(disbursementAmount);
+  const disburseDiff =
+    Number.isFinite(parsedDisbursement) ? parsedDisbursement - data.totalAmount : 0;
 
   return (
     <div className="space-y-5">
@@ -169,13 +211,28 @@ export default function ApprovalDetailPage() {
           </span>
         </div>
         {data.manager ? (
-          <p className="mt-1 text-sm text-sli-muted">Manager: {data.manager.name}</p>
+          <p className="mt-1 text-sm text-sli-muted">Penyetuju: {data.manager.name}</p>
         ) : null}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Box label="Diajukan" value={formatRupiah(data.totalAmount)} />
-        <Box label="Disetujui" value={formatRupiah(data.approvedAmount)} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Box label="Dana Diajukan" value={formatRupiah(data.totalAmount)} tone="requested" />
+        <Box
+          label="Dana Disetujui"
+          value={data.approvedAmount != null ? formatRupiah(data.approvedAmount) : "Belum diputuskan"}
+        />
+        <Box
+          label="Dana Dicairkan"
+          value={data.disbursedAmount != null ? formatRupiah(data.disbursedAmount) : "Belum dicairkan"}
+          tone={data.disbursedAmount != null ? "disbursed" : "default"}
+          hint={
+            data.disbursedAmount != null && data.disbursedAmount !== data.totalAmount
+              ? `Selisih dari pengajuan: ${formatRupiah(data.disbursedAmount - data.totalAmount)}`
+              : data.disbursedAt
+                ? `Dicairkan ${formatDateTime(data.disbursedAt)}`
+                : undefined
+          }
+        />
         <Box label="Dikirim" value={formatDateTime(data.submittedAt)} />
       </div>
 
@@ -214,6 +271,79 @@ export default function ApprovalDetailPage() {
               Tolak
             </button>
           </div>
+        </form>
+      ) : null}
+
+      {showForceManagerApprove ? (
+        <form
+          onSubmit={onForceApproveManager}
+          className="panel space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-5"
+        >
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="mt-0.5 shrink-0 text-amber-700" size={22} />
+            <div>
+              <h2 className="font-semibold text-amber-950">Paksa Approve Manager</h2>
+              <p className="mt-1 text-sm text-amber-900">
+                Pengajuan ini masih menunggu persetujuan{" "}
+                <strong>{data.manager?.name || "Manager"}</strong>. Jika dana sudah dicairkan atau
+                manager lupa / terlalu lama merespons, Anda dapat memaksa approve tahap ini untuk
+                langsung melanjutkan ke pencairan. Tindakan ini dicatat di riwayat audit.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {[
+              "Dana telah dicairkan",
+              "Manager lupa / terlalu lama merespons",
+              "Kebutuhan mendesak",
+            ].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setForceNote(preset)}
+                className="rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-amber-950">Nominal disetujui</span>
+            <input
+              className="input bg-white"
+              type="text"
+              inputMode="decimal"
+              placeholder="Contoh 1.020.003"
+              value={approvedAmount}
+              onChange={(e) => setApprovedAmount(e.target.value)}
+              required
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-amber-950">
+              Alasan paksa approve (wajib)
+            </span>
+            <textarea
+              className="input min-h-20 bg-white"
+              placeholder="Contoh: Dana sudah ditransfer / manager belum merespons..."
+              value={forceNote}
+              onChange={(e) => setForceNote(e.target.value)}
+              minLength={3}
+              required
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-60"
+          >
+            <ShieldAlert size={16} />
+            Paksa Approve Manager & Lanjut ke Pencairan
+          </button>
         </form>
       ) : null}
 
@@ -266,6 +396,14 @@ export default function ApprovalDetailPage() {
           <label className="block"><span className="mb-1 block text-sm font-semibold">Nominal aktual dicairkan</span>
             <input className="input" type="text" inputMode="decimal" placeholder="Contoh 1.020.003"
               value={disbursementAmount} onChange={(e) => setDisbursementAmount(e.target.value)} required />
+            <span className="mt-1 block text-xs text-sli-muted">
+              Dana diajukan: <strong>{formatRupiah(data.totalAmount)}</strong>
+              {Number.isFinite(parsedDisbursement) && disburseDiff !== 0 ? (
+                <span className="ml-2 font-semibold text-amber-700">
+                  (Selisih: {formatRupiah(disburseDiff)})
+                </span>
+              ) : null}
+            </span>
           </label>
           <input
             className="input"
@@ -383,11 +521,34 @@ export default function ApprovalDetailPage() {
   );
 }
 
-function Box({ label, value }: { label: string; value: string }) {
+function Box({
+  label,
+  value,
+  hint,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: "default" | "requested" | "disbursed";
+}) {
+  const toneClass =
+    tone === "disbursed"
+      ? "border-emerald-200 bg-emerald-50/70"
+      : tone === "requested"
+        ? "border-sli-red/25 bg-sli-red-soft/35"
+        : "";
+  const valueClass =
+    tone === "disbursed"
+      ? "text-emerald-800"
+      : tone === "requested"
+        ? "text-sli-red"
+        : "";
   return (
-    <div className="panel rounded-2xl p-4">
+    <div className={`panel rounded-2xl p-4 ${toneClass}`}>
       <p className="text-xs uppercase tracking-[0.12em] text-sli-muted">{label}</p>
-      <p className="mt-1 text-lg font-bold">{value}</p>
+      <p className={`mt-1 text-lg font-bold ${valueClass}`}>{value}</p>
+      {hint ? <p className="mt-0.5 text-xs text-sli-muted">{hint}</p> : null}
     </div>
   );
 }

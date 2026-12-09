@@ -39,6 +39,10 @@ export function RequestDocumentSheet({ data }: { data: RequestRow }) {
         {data.approvedAmount != null ? (
           <Row label="Nominal disetujui" value={formatRupiah(data.approvedAmount)} />
         ) : null}
+        <Row
+          label="Dana dicairkan"
+          value={data.disbursedAmount != null ? formatRupiah(data.disbursedAmount) : "Belum dicairkan"}
+        />
         {data.category ? <Row label="Kategori" value={data.category.name} /> : null}
       </section>
 

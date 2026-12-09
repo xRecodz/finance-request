@@ -3,7 +3,7 @@ import { CategoryKind, UserRole } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { outletCode } from "../lib/outlets";
-import { resolveManagerForBusinessRole } from "../lib/manager";
+import { resolveManagerOptionsForBusinessRole } from "../lib/manager";
 import { resolveDisbursementOfficer } from "../lib/routing";
 import {
   AuthedRequest,
@@ -42,14 +42,30 @@ metaRouter.get(
     const role = String(req.query.role || "");
     const outletId = typeof req.query.outletId === "string" ? req.query.outletId : null;
     try {
-      const manager = await resolveManagerForBusinessRole(role, outletId);
-      if (manager.id === req.user!.id) {
-        res.json({ data: null, message: "Anda manager divisi ini; pengajuan Finance langsung ke petugas approval" });
+      const allOptions = await resolveManagerOptionsForBusinessRole(role, outletId);
+      if (allOptions.length === 0) {
+        res.json({ data: null, options: [], message: "Manager belum diatur untuk pilihan ini" });
         return;
       }
-      res.json({ data: { id: manager.id, name: manager.name, nip: manager.nip } });
+      const primary = allOptions[0];
+      // Jika pemohon adalah manager utama divisi ini, pengajuan Finance tetap langsung ke petugas approval.
+      if (primary.id === req.user!.id) {
+        res.json({
+          data: null,
+          options: [],
+          message: "Anda manager divisi ini; pengajuan Finance langsung ke petugas approval",
+        });
+        return;
+      }
+      const selectable = allOptions
+        .filter((item) => item.id !== req.user!.id)
+        .map((item) => ({ id: item.id, name: item.name, nip: item.nip }));
+      res.json({
+        data: selectable[0] ?? null,
+        options: selectable,
+      });
     } catch {
-      res.json({ data: null, message: "Manager belum diatur untuk pilihan ini" });
+      res.json({ data: null, options: [], message: "Manager belum diatur untuk pilihan ini" });
     }
   })
 );

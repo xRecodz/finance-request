@@ -78,12 +78,26 @@ export default function PemohonRequestDetailPage() {
       ) : null}
 
       <div className="grid gap-4 md:grid-cols-3">
+        <Info label="Dana Diajukan" value={formatRupiah(data.totalAmount)} tone="requested" />
+        <Info
+          label="Dana Disetujui"
+          value={data.approvedAmount != null ? formatRupiah(data.approvedAmount) : "Belum diputuskan"}
+        />
+        <Info
+          label="Dana Dicairkan"
+          value={data.disbursedAmount != null ? formatRupiah(data.disbursedAmount) : "Belum dicairkan"}
+          tone={data.disbursedAmount != null ? "disbursed" : "default"}
+          hint={
+            data.disbursedAmount != null && data.disbursedAmount !== data.totalAmount
+              ? `Selisih dari pengajuan: ${formatRupiah(data.disbursedAmount - data.totalAmount)}`
+              : data.disbursedAt
+                ? `Dicairkan ${formatDateTime(data.disbursedAt)}`
+                : undefined
+          }
+        />
         <Info label="Jalur" value={trackLabel(data.track)} />
-        <Info label="Kepada" value={data.approver.name} />
-        <Info label="Total" value={formatRupiah(data.totalAmount)} />
-        <Info label="Disetujui" value={formatRupiah(data.approvedAmount)} />
-        <Info label="Dibutuhkan" value={formatDate(data.neededDate)} />
-        <Info label="Dikirim" value={formatDateTime(data.submittedAt)} />
+        <Info label="Penyetuju / Pencairan" value={data.manager ? `${data.manager.name} → ${data.disbursementOfficer?.name || data.approver.name}` : data.approver.name} />
+        <Info label="Dibutuhkan / Dikirim" value={`${formatDate(data.neededDate)} · ${formatDateTime(data.submittedAt)}`} />
       </div>
 
       <DocumentPreviewPanel data={data} onChanged={() => void load()} />
@@ -119,11 +133,34 @@ export default function PemohonRequestDetailPage() {
   );
 }
 
-function Info({ label, value }: { label: string; value: string }) {
+function Info({
+  label,
+  value,
+  hint,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: "default" | "requested" | "disbursed";
+}) {
+  const toneClass =
+    tone === "disbursed"
+      ? "border-emerald-200 bg-emerald-50/70"
+      : tone === "requested"
+        ? "border-sli-red/25 bg-sli-red-soft/35"
+        : "";
+  const valueClass =
+    tone === "disbursed"
+      ? "text-emerald-800"
+      : tone === "requested"
+        ? "text-sli-red"
+        : "";
   return (
-    <div className="panel rounded-2xl p-4">
+    <div className={`panel rounded-2xl p-4 ${toneClass}`}>
       <p className="text-xs uppercase tracking-[0.12em] text-sli-muted">{label}</p>
-      <p className="mt-1 font-semibold">{value}</p>
+      <p className={`mt-1 font-semibold ${valueClass}`}>{value}</p>
+      {hint ? <p className="mt-0.5 text-xs text-sli-muted">{hint}</p> : null}
     </div>
   );
 }

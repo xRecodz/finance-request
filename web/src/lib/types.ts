@@ -82,6 +82,7 @@ export type RequestRow = {
   statusLabel: string;
   totalAmount: number;
   approvedAmount: number | null;
+  disbursedAmount?: number | null;
   neededDate?: string | null;
   submittedAt?: string | null;
   decidedAt?: string | null;
@@ -149,6 +150,7 @@ export type DashboardSummary = {
     pending: number;
     missingLpj: number;
     disbursedCount: number;
+    requestedNominal: number;
     disbursedNominal: number;
   };
   statusChart: Array<{
@@ -162,11 +164,13 @@ export type DashboardSummary = {
     count: number;
     totalAmount: number;
     approvedAmount: number;
+    disbursedAmount?: number;
   }>;
   history: Array<{
     user: { id: string; nip: string; name: string };
     count: number;
     totalAmount: number;
+    disbursedAmount?: number;
   }>;
 };
 

@@ -1,6 +1,7 @@
-import { UserRole } from "@prisma/client";
+import { User, UserRole } from "@prisma/client";
 import {
   BUSINESS_ROLE_MANAGER_NIPS,
+  BUSINESS_ROLE_MANAGER_OPTIONS,
   DEPARTMENT_MANAGER_MAP,
   POSITION_MANAGER_RULES,
   managerNipsFromMap,
@@ -10,29 +11,80 @@ import { HttpError } from "../middleware/errorHandler";
 
 export { managerNipsFromMap };
 
+/** Daftar penyetuju (manager / opsi penyetuju divisi) yang valid untuk businessRole. */
+export async function resolveManagerOptionsForBusinessRole(
+  businessRole: string | null | undefined,
+  outletCategoryId?: string | null
+): Promise<User[]> {
+  const role = businessRole?.toUpperCase().trim();
+  if (!role) throw new HttpError(400, "Pilih divisi pada profil sebelum mengirim pengajuan");
+
+  const route = (await prisma.managerRoute.findFirst({
+    where: { businessRole: role, isActive: true, outletCategoryId: outletCategoryId || null },
+    include: { manager: true },
+    orderBy: { updatedAt: "desc" },
+  })) ?? (await prisma.managerRoute.findFirst({
+    where: { businessRole: role, isActive: true, outletCategoryId: null },
+    include: { manager: true },
+    orderBy: { updatedAt: "desc" },
+  }));
+
+  const configuredNips = BUSINESS_ROLE_MANAGER_OPTIONS[role];
+  if (configuredNips && configuredNips.length > 0) {
+    const users = await prisma.user.findMany({
+      where: { nip: { in: [...configuredNips] }, isActive: true },
+    });
+    const byNip = new Map(users.map((u) => [u.nip, u]));
+    const ordered: User[] = [];
+    const seenIds = new Set<string>();
+
+    // Jika Portal IT mengatur route aktif khusus, dahulukan bila bukan sudah ada di urutan pertama.
+    if (route?.manager && route.manager.isActive && !configuredNips.includes(route.manager.nip)) {
+      ordered.push(route.manager);
+      seenIds.add(route.manager.id);
+    }
+    for (const nip of configuredNips) {
+      const found = byNip.get(nip);
+      if (found && !seenIds.has(found.id)) {
+        ordered.push(found);
+        seenIds.add(found.id);
+      }
+    }
+    return ordered;
+  }
+
+  const manager = route?.manager ?? (BUSINESS_ROLE_MANAGER_NIPS[role]
+    ? await prisma.user.findUnique({ where: { nip: BUSINESS_ROLE_MANAGER_NIPS[role] } })
+    : null);
+  return manager && manager.isActive ? [manager] : [];
+}
+
 /** Business role dipilih saat onboarding; route DB dapat menimpa nilai awal. */
 export async function resolveManagerForBusinessRole(
   businessRole: string | null | undefined,
   outletCategoryId?: string | null,
-  requesterId?: string
+  requesterId?: string,
+  selectedManagerId?: string | null
 ) {
   const role = businessRole?.toUpperCase().trim();
   if (!role) throw new HttpError(400, "Pilih divisi pada profil sebelum mengirim pengajuan");
-  const route = await prisma.managerRoute.findFirst({
-    where: { businessRole: role, isActive: true, outletCategoryId: outletCategoryId || null },
-    include: { manager: true },
-    orderBy: { updatedAt: "desc" },
-  }) ?? await prisma.managerRoute.findFirst({
-    where: { businessRole: role, isActive: true, outletCategoryId: null },
-    include: { manager: true },
-    orderBy: { updatedAt: "desc" },
-  });
-  const manager = route?.manager ?? (BUSINESS_ROLE_MANAGER_NIPS[role]
-    ? await prisma.user.findUnique({ where: { nip: BUSINESS_ROLE_MANAGER_NIPS[role] } })
-    : null);
-  if (!manager || !manager.isActive) {
+  const options = await resolveManagerOptionsForBusinessRole(role, outletCategoryId);
+  if (options.length === 0) {
     throw new HttpError(400, `Manager untuk divisi ${role} belum diatur. Hubungi Portal IT.`);
   }
+
+  let manager = options[0];
+  if (selectedManagerId) {
+    const matched = options.find((opt) => opt.id === selectedManagerId);
+    if (!matched) {
+      throw new HttpError(400, "Penyetuju yang dipilih tidak valid untuk divisi Anda");
+    }
+    manager = matched;
+  } else if (requesterId && manager.id === requesterId && options.length > 1) {
+    const fallback = options.find((opt) => opt.id !== requesterId);
+    if (fallback) manager = fallback;
+  }
+
   if (requesterId && manager.id === requesterId) {
     throw new HttpError(400, "Manager pengajuan tidak boleh sama dengan pemohon. Hubungi Portal IT untuk pengganti.");
   }

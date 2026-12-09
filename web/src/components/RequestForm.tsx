@@ -75,6 +75,8 @@ export function RequestForm({ mode, initial, onSave }: Props) {
   /** Head Office | Outlet — label UI; mapping ke approver di belakang layar. */
   const [dest, setDest] = useState<SekretariatDest>(initial?.destination || "HO");
   const [managerName, setManagerName] = useState("Memuat...");
+  const [managerOptions, setManagerOptions] = useState<Array<{ id: string; name: string; nip: string }>>([]);
+  const [selectedManagerId, setSelectedManagerId] = useState(initial?.manager?.id || "");
   const [officerName, setOfficerName] = useState("Memuat...");
   const [categoryId, setCategoryId] = useState(initial?.category?.id || "");
   const [outletQuery, setOutletQuery] = useState(initial?.category?.name || "");
@@ -132,9 +134,24 @@ export function RequestForm({ mode, initial, onSave }: Props) {
     if (!user?.businessRole) return;
     const params = new URLSearchParams({ role: user.businessRole });
     if (user.homeOutletId) params.set("outletId", user.homeOutletId);
-    void api<{ data: { name: string } | null; message?: string }>(`/api/meta/manager-preview?${params}`)
-      .then((res) => setManagerName(res.data?.name || res.message || "Belum diatur"))
-      .catch(() => setManagerName("Belum diatur"));
+    void api<{
+      data: { id: string; name: string; nip: string } | null;
+      options?: Array<{ id: string; name: string; nip: string }>;
+      message?: string;
+    }>(`/api/meta/manager-preview?${params}`)
+      .then((res) => {
+        const opts = res.options && res.options.length > 0 ? res.options : res.data ? [res.data] : [];
+        setManagerOptions(opts);
+        setSelectedManagerId((prev) => {
+          if (prev && opts.some((opt) => opt.id === prev)) return prev;
+          return opts[0]?.id || "";
+        });
+        setManagerName(res.data?.name || res.message || "Belum diatur");
+      })
+      .catch(() => {
+        setManagerOptions([]);
+        setManagerName("Belum diatur");
+      });
   }, [user?.businessRole, user?.homeOutletId]);
 
   const categoryMode: CategoryMode = dest === "OUTLET" ? "outlet" : "head_office";
@@ -186,6 +203,9 @@ export function RequestForm({ mode, initial, onSave }: Props) {
   const existingProofs = (initial?.attachments || []).filter((file) => file.kind === "PENDUKUNG");
   const selectedCategory = categories.find((category) => category.id === categoryId);
   const skipsManager = track === "DIREKTUR" || selectedCategory?.code === "OPEN";
+  const activeManager =
+    managerOptions.find((opt) => opt.id === selectedManagerId) || managerOptions[0] || null;
+  const displayedManagerName = activeManager?.name || managerName;
 
   function updateItem(index: number, patch: Partial<FormItem>) {
     setItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
@@ -219,6 +239,7 @@ export function RequestForm({ mode, initial, onSave }: Props) {
       type,
       track,
       destination: dest,
+      managerId: !skipsManager && managerOptions.length > 1 ? selectedManagerId || null : undefined,
       categoryId: resolvedCategoryId,
       title,
       purpose,
@@ -455,6 +476,27 @@ export function RequestForm({ mode, initial, onSave }: Props) {
             onChange={(e) => setNeededDate(e.target.value)}
           />
         </label>
+
+        {!skipsManager && managerOptions.length > 1 ? (
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold">Approval / Penyetuju</span>
+            <select
+              className="input"
+              value={selectedManagerId}
+              onChange={(e) => setSelectedManagerId(e.target.value)}
+              required
+            >
+              {managerOptions.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.name}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-sli-muted">
+              Pilih siapa yang akan meng-approve pengajuan ini.
+            </p>
+          </label>
+        ) : null}
       </div>
 
       {type === "REIMBURSEMENT" ? (
@@ -600,7 +642,15 @@ export function RequestForm({ mode, initial, onSave }: Props) {
       {error ? <div className="rounded-xl bg-sli-red-soft px-3 py-2 text-sm text-sli-red">{error}</div> : null}
 
       <div className="panel rounded-2xl p-4 text-sm">
-        <p><strong>{businessRole?.supervisorLabel || "Manager"}:</strong> {skipsManager ? "Tidak diperlukan untuk jalur ini" : managerName}</p>
+        <p>
+          <strong>
+            {!skipsManager && managerOptions.length > 1
+              ? "Penyetuju"
+              : businessRole?.supervisorLabel || "Manager"}
+            :
+          </strong>{" "}
+          {skipsManager ? "Tidak diperlukan untuk jalur ini" : displayedManagerName}
+        </p>
         <p className="mt-1"><strong>Petugas pencairan:</strong> {officerName}</p>
       </div>
 

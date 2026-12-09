@@ -15,6 +15,7 @@ import { formatRupiah, notify } from "../lib/notify";
 import { generateRequestNumber } from "../lib/numbering";
 import { prisma } from "../lib/prisma";
 import {
+  computeDisbursedAmount,
   requestDetailInclude,
   requestListInclude,
   serializeRequestDetail,
@@ -47,6 +48,7 @@ export const requestBodySchema = z.object({
   track: z.nativeEnum(ApproverTrack),
   destination: z.enum(["HO", "OUTLET"]).optional(),
   approverId: z.string().optional(),
+  managerId: z.string().optional().nullable(),
   categoryId: z.string().optional().nullable(),
   title: z.string().trim(),
   purpose: z.string().trim(),
@@ -151,6 +153,7 @@ async function resolveSubmitAssignment(params: {
   destination: Destination;
   requesterId: string;
   categoryId?: string | null;
+  selectedManagerId?: string | null;
 }) {
   const [category, officer] = await Promise.all([
     params.categoryId
@@ -179,7 +182,12 @@ async function resolveSubmitAssignment(params: {
     where: { id: params.requesterId },
     select: { businessRole: true, homeOutletId: true },
   });
-  const manager = await resolveManagerForBusinessRole(requester?.businessRole, requester?.homeOutletId);
+  const manager = await resolveManagerForBusinessRole(
+    requester?.businessRole,
+    requester?.homeOutletId,
+    undefined,
+    params.selectedManagerId
+  );
   if (skipsManagerApproval(params.track, category?.code, params.requesterId, manager.id)) {
     return {
       managerId: null,
@@ -195,7 +203,7 @@ async function resolveSubmitAssignment(params: {
     disbursementOfficerId: officer.id,
     status: RequestStatus.MENUNGGU_MANAGER,
     notifyUserId: manager.id,
-    submitNote: "Pengajuan dikirim ke manager departemen",
+    submitNote: `Pengajuan dikirim ke ${manager.name}`,
     notifyTitle: "Pengajuan baru menunggu approval manager",
   };
 }
@@ -426,6 +434,7 @@ requestsRouter.get(
         manager: { select: { id: true, nip: true, name: true } },
         approver: { select: { id: true, nip: true, name: true } },
         disbursementOfficer: { select: { id: true, nip: true, name: true } },
+        disbursements: { where: { status: "VALID" }, select: { amount: true, status: true } },
         category: { select: { id: true, code: true, name: true, opwil: true } },
         items: { orderBy: { sortOrder: "asc" } },
         lpj: {
@@ -464,6 +473,7 @@ requestsRouter.get(
       "Petugas Cair",
       "Total Diajukan",
       "Total Disetujui",
+      "Total Dicairkan",
       "Bank",
       "No Rekening",
       "Atas Nama",
@@ -500,6 +510,7 @@ requestsRouter.get(
         return parts.join(" | ");
       });
 
+      const disbursedAmount = computeDisbursedAmount(row);
       lines.push(
         [
           csvEscape(row.number),
@@ -529,6 +540,7 @@ requestsRouter.get(
           csvEscape(row.disbursementOfficer?.name ?? ""),
           csvEscape(Number(row.totalAmount)),
           csvEscape(row.approvedAmount != null ? Number(row.approvedAmount) : ""),
+          csvEscape(disbursedAmount != null ? disbursedAmount : ""),
           csvEscape(row.bankName),
           csvEscape(row.bankAccountNumber),
           csvEscape(row.bankAccountHolder),
@@ -595,6 +607,7 @@ requestsRouter.post(
         destination,
         requesterId: user.id,
         categoryId: body.categoryId,
+        selectedManagerId: body.managerId,
       });
       managerId = assignment.managerId;
       submitStatus = assignment.status;
@@ -603,7 +616,7 @@ requestsRouter.post(
       notifyTitle = assignment.notifyTitle;
     } else {
       try {
-        managerId = (await resolveManagerForBusinessRole(user.businessRole, user.homeOutletId, user.id)).id;
+        managerId = (await resolveManagerForBusinessRole(user.businessRole, user.homeOutletId, user.id, body.managerId)).id;
       } catch { managerId = null; }
     }
 
@@ -700,6 +713,7 @@ requestsRouter.patch(
         destination,
         requesterId: req.user!.id,
         categoryId: body.categoryId,
+        selectedManagerId: body.managerId,
       });
       managerId = assignment.managerId;
       submitStatus = assignment.status;
@@ -711,7 +725,7 @@ requestsRouter.patch(
           : "Pengajuan diperbarui & dikirim ulang";
     } else {
       try {
-        managerId = (await resolveManagerForBusinessRole(req.user!.businessRole, req.user!.homeOutletId, req.user!.id)).id;
+        managerId = (await resolveManagerForBusinessRole(req.user!.businessRole, req.user!.homeOutletId, req.user!.id, body.managerId)).id;
       } catch { managerId = existing.managerId; }
     }
 
@@ -815,6 +829,7 @@ requestsRouter.post(
       destination: await destinationFor(existing.categoryId, (existing.destination as Destination | null) ?? undefined),
       requesterId: req.user!.id,
       categoryId: existing.categoryId,
+      selectedManagerId: existing.managerId,
     });
 
     const updated = await prisma.request.update({

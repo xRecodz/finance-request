@@ -26,7 +26,7 @@ export default function ApprovalDashboard() {
   const isManager = view === "manager";
   const pendingStatus = isManager
     ? "MENUNGGU_MANAGER"
-    : "MENUNGGU_APPROVAL,DISETUJUI,LPJ_MENUNGGU";
+    : "MENUNGGU_MANAGER,MENUNGGU_APPROVAL,DISETUJUI,LPJ_MENUNGGU";
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -94,7 +94,7 @@ export default function ApprovalDashboard() {
         <button className={!isManager ? "btn-primary rounded-xl px-4 py-2" : "btn-ghost rounded-xl px-4 py-2"} onClick={() => setView("approver")}>Pencairan</button>
       </div> : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
         <StatCard label="Total Masuk" value={String(summary?.cards.totalRequests ?? "—")} />
         <StatCard label="Pendingan" value={String(summary?.cards.pending ?? "—")} hint="Perlu tindakan" />
         <Link
@@ -115,15 +115,22 @@ export default function ApprovalDashboard() {
           accent="green"
         />
         <StatCard
-          label="Box Nominal Keluar"
+          label="Total Dana Diajukan"
+          value={summary ? formatRupiah(summary.cards.requestedNominal) : "—"}
+          hint="Akumulasi nominal pengajuan"
+          accent="red"
+        />
+        <StatCard
+          label="Total Dana Dicairkan"
           value={summary ? formatRupiah(summary.cards.disbursedNominal) : "—"}
-          hint="Dari transaksi pencairan yang tercatat"
+          hint="Dari transaksi pencairan tercatat"
+          accent="green"
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="panel rounded-2xl p-5 lg:col-span-3">
-          <h2 className="font-semibold">Grafik bulanan</h2>
+          <h2 className="font-semibold">Grafik bulanan (Diajukan vs Dicairkan)</h2>
           <div className="mt-4 h-72">
             {summary ? <MonthlyRequestChart data={summary.monthlyChart} showDisbursed /> : null}
           </div>
@@ -152,7 +159,12 @@ export default function ApprovalDashboard() {
                     {row.number}
                   </Link>
                   <p className="text-sm">{row.title}</p>
-                  <p className="text-xs text-sli-muted">{row.requester.name}</p>
+                  <p className="text-xs text-sli-muted">
+                    {row.requester.name}
+                    {!isManager && row.status === "MENUNGGU_MANAGER" && row.manager
+                      ? ` · Menunggu ${row.manager.name}`
+                      : ""}
+                  </p>
                   <Link
                     href={`/dokumen/${row.id}`}
                     target="_blank"
@@ -163,7 +175,14 @@ export default function ApprovalDashboard() {
                 </div>
                 <div className="text-right">
                   <StatusBadge status={row.status} label={row.statusLabel} />
-                  <p className="mt-1 text-sm font-semibold">{formatRupiah(row.totalAmount)}</p>
+                  <p className="mt-1 text-xs text-sli-muted">
+                    Diajukan: <strong className="text-sli-ink">{formatRupiah(row.totalAmount)}</strong>
+                  </p>
+                  {row.disbursedAmount != null ? (
+                    <p className="text-xs font-semibold text-emerald-700">
+                      Dicairkan: {formatRupiah(row.disbursedAmount)}
+                    </p>
+                  ) : null}
                 </div>
               </li>
             ))}
@@ -196,7 +215,10 @@ export default function ApprovalDashboard() {
                     </div>
                     <div className="text-right">
                       <p className="font-bold text-sli-red">{item.count}x</p>
-                      <p className="text-xs text-sli-muted">{formatRupiah(item.totalAmount)}</p>
+                      <p className="text-xs text-sli-muted">Diajukan: {formatRupiah(item.totalAmount)}</p>
+                      <p className="text-xs font-semibold text-emerald-700">
+                        Dicairkan: {formatRupiah(item.disbursedAmount ?? 0)}
+                      </p>
                     </div>
                   </Link>
                 </li>

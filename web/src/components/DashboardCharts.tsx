@@ -5,6 +5,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -19,7 +20,7 @@ const COLORS = ["#b01020", "#7f0a16", "#d97706", "#0f7a4a", "#1d4f91", "#6b7280"
 
 export function MonthlyRequestChart({
   data,
-  showDisbursed = false,
+  showDisbursed = true,
 }: {
   data: DashboardSummary["monthlyChart"];
   showDisbursed?: boolean;
@@ -31,8 +32,11 @@ export function MonthlyRequestChart({
         <XAxis dataKey="month" tick={{ fontSize: 12 }} />
         <YAxis tick={{ fontSize: 12 }} />
         <Tooltip formatter={(value) => formatRupiah(Number(value))} />
-        {showDisbursed ? <Bar dataKey="approvedAmount" name="Dicairkan" fill="#0f7a4a" radius={[6, 6, 0, 0]} /> : null}
-        <Bar dataKey="totalAmount" name="Diajukan" fill={showDisbursed ? "#f2b8bf" : "#b01020"} radius={[6, 6, 0, 0]} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
+        <Bar dataKey="totalAmount" name="Dana Diajukan" fill="#b01020" radius={[6, 6, 0, 0]} />
+        {showDisbursed ? (
+          <Bar dataKey="approvedAmount" name="Dana Dicairkan" fill="#0f7a4a" radius={[6, 6, 0, 0]} />
+        ) : null}
       </BarChart>
     </ResponsiveContainer>
   );

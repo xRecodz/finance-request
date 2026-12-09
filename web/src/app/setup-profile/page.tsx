@@ -34,8 +34,18 @@ export default function SetupProfilePage() {
     if (!businessRole) { setManager(""); return; }
     const params = new URLSearchParams({ role: businessRole });
     if (workLocation === "OUTLET" && homeOutletId) params.set("outletId", homeOutletId);
-    void api<{ data: { name: string } | null; message?: string }>(`/api/meta/manager-preview?${params}`)
-      .then((res) => setManager(res.data?.name || res.message || "Manager belum diatur"))
+    void api<{
+      data: { name: string } | null;
+      options?: Array<{ name: string }>;
+      message?: string;
+    }>(`/api/meta/manager-preview?${params}`)
+      .then((res) => {
+        if (res.options && res.options.length > 1) {
+          setManager(res.options.map((opt) => opt.name).join(" / "));
+        } else {
+          setManager(res.data?.name || res.message || "Manager belum diatur");
+        }
+      })
       .catch(() => setManager("Manager belum diatur"));
   }, [businessRole, workLocation, homeOutletId]);
 

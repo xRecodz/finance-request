@@ -35,7 +35,7 @@ export default function LpjPage() {
   }, [params.id]);
 
   const total = items.reduce((s, i) => s + (parseLocaleNumber(i.amount) || 0), 0);
-  const diterima = request?.approvedAmount ?? request?.totalAmount ?? 0;
+  const diterima = request?.disbursedAmount ?? request?.approvedAmount ?? request?.totalAmount ?? 0;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();

@@ -11,7 +11,7 @@ import { calendarMonthRange, formatDate, formatRupiah, trackLabel, typeLabel } f
 import type { RequestRow } from "@/lib/types";
 
 const MANAGER_PENDING = "MENUNGGU_MANAGER";
-const APPROVER_PENDING = "MENUNGGU_APPROVAL,DISETUJUI,LPJ_MENUNGGU";
+const APPROVER_PENDING = "MENUNGGU_MANAGER,MENUNGGU_APPROVAL,DISETUJUI,LPJ_MENUNGGU";
 
 function ApprovalRequestsContent() {
   const { user } = useAuth();
@@ -308,6 +308,22 @@ function ApprovalRequestsContent() {
           >
             Reset tanggal
           </button>
+          {!isManager ? (
+            <button
+              type="button"
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                status === "MENUNGGU_MANAGER"
+                  ? "bg-amber-600 text-white"
+                  : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+              }`}
+              onClick={() => {
+                setStatus(status === "MENUNGGU_MANAGER" ? APPROVER_PENDING : "MENUNGGU_MANAGER");
+                setPage(1);
+              }}
+            >
+              Menunggu Manager (Paksa Approve)
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -328,9 +344,10 @@ function ApprovalRequestsContent() {
               </th>
               <th className="px-4 py-3 text-right">
                 <button type="button" className="font-inherit uppercase tracking-[0.08em] hover:text-sli-ink" onClick={() => toggleSort("totalAmount")}>
-                  Nominal{sortMark("totalAmount")}
+                  Dana Diajukan{sortMark("totalAmount")}
                 </button>
               </th>
+              <th className="px-4 py-3 text-right">Dana Dicairkan</th>
               <th className="px-4 py-3">
                 <button type="button" className="font-inherit uppercase tracking-[0.08em] hover:text-sli-ink" onClick={() => toggleSort("submittedAt")}>
                   Tanggal{sortMark("submittedAt")}
@@ -360,14 +377,35 @@ function ApprovalRequestsContent() {
                 <td className="px-4 py-3">{trackLabel(row.track)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={row.status} label={row.statusLabel} />
+                  {row.status === "MENUNGGU_MANAGER" && row.manager ? (
+                    <p className="mt-1 text-xs text-sli-muted">Penyetuju: {row.manager.name}</p>
+                  ) : null}
                 </td>
-                <td className="px-4 py-3 text-right font-semibold">{formatRupiah(row.totalAmount)}</td>
+                <td className="px-4 py-3 text-right font-medium text-sli-ink">
+                  {formatRupiah(row.totalAmount)}
+                </td>
+                <td className="px-4 py-3 text-right">
+                  {row.disbursedAmount != null ? (
+                    <div>
+                      <span className="font-semibold text-emerald-700">
+                        {formatRupiah(row.disbursedAmount)}
+                      </span>
+                      {row.disbursedAmount !== row.totalAmount ? (
+                        <span className="block text-[11px] font-medium text-amber-700">
+                          Selisih {formatRupiah(row.disbursedAmount - row.totalAmount)}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <span className="text-xs text-sli-muted">Belum cair</span>
+                  )}
+                </td>
                 <td className="px-4 py-3">{formatDate(row.submittedAt || row.createdAt)}</td>
               </tr>
             ))}
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-sli-muted">
+                <td colSpan={8} className="px-4 py-8 text-center text-sli-muted">
                   Tidak ada data.
                 </td>
               </tr>

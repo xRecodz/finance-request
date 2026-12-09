@@ -40,7 +40,7 @@ export default function PemohonDashboard() {
         </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label="Total Pengajuan" value={String(summary?.cards.totalRequests ?? "—")} />
         <StatCard label="Menunggu Proses" value={String(summary?.cards.pending ?? "—")} accent="ink" />
         <StatCard
@@ -49,17 +49,24 @@ export default function PemohonDashboard() {
           accent="green"
         />
         <StatCard
-          label="Nominal Cair"
+          label="Total Dana Diajukan"
+          value={summary ? formatRupiah(summary.cards.requestedNominal) : "—"}
+          hint="Akumulasi nominal pengajuan"
+          accent="red"
+        />
+        <StatCard
+          label="Total Dana Dicairkan"
           value={summary ? formatRupiah(summary.cards.disbursedNominal) : "—"}
-          hint="Dari transaksi pencairan yang tercatat"
+          hint="Dana yang sudah ditransfer"
+          accent="green"
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="panel rise-in rise-in-delay-1 rounded-2xl p-5 lg:col-span-3">
-          <h2 className="font-semibold">Tren Pengajuan (bulanan)</h2>
+          <h2 className="font-semibold">Tren Dana Diajukan vs Dicairkan (bulanan)</h2>
           <div className="mt-4 h-64">
-            {summary ? <MonthlyRequestChart data={summary.monthlyChart} /> : null}
+            {summary ? <MonthlyRequestChart data={summary.monthlyChart} showDisbursed /> : null}
           </div>
         </div>
 
@@ -77,7 +84,10 @@ export default function PemohonDashboard() {
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-bold text-sli-red">{item.count}x</p>
-                    <p className="text-xs text-sli-muted">{formatRupiah(item.totalAmount)}</p>
+                    <p className="text-xs text-sli-muted">Diajukan: {formatRupiah(item.totalAmount)}</p>
+                    <p className="text-xs font-semibold text-emerald-700">
+                      Dicairkan: {formatRupiah(item.disbursedAmount ?? 0)}
+                    </p>
                   </div>
                 </li>
               ))
@@ -100,7 +110,8 @@ export default function PemohonDashboard() {
                 <th>Nomor</th>
                 <th>Judul</th>
                 <th>Status</th>
-                <th>Nominal</th>
+                <th>Dana Diajukan</th>
+                <th>Dana Dicairkan</th>
                 <th />
               </tr>
             </thead>
@@ -116,7 +127,16 @@ export default function PemohonDashboard() {
                   <td>
                     <StatusBadge status={row.status} label={row.statusLabel} />
                   </td>
-                  <td>{formatRupiah(row.totalAmount)}</td>
+                  <td className="font-medium text-sli-ink">{formatRupiah(row.totalAmount)}</td>
+                  <td>
+                    {row.disbursedAmount != null ? (
+                      <span className="font-semibold text-emerald-700">
+                        {formatRupiah(row.disbursedAmount)}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-sli-muted">Belum cair</span>
+                    )}
+                  </td>
                   <td className="text-right">
                     {row.status === "DRAFT" || row.status === "REVISI" ? (
                       <Link
@@ -131,7 +151,7 @@ export default function PemohonDashboard() {
               ))}
               {recent.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="text-sli-muted">
+                  <td colSpan={6} className="text-sli-muted">
                     Belum ada pengajuan.
                   </td>
                 </tr>

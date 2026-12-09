@@ -49,7 +49,10 @@ lpjRouter.post(
     const body = lpjSchema.parse(req.body);
     const request = await prisma.request.findUnique({
       where: { id: req.params.id },
-      include: { lpj: true },
+      include: {
+        lpj: true,
+        disbursements: { where: { status: "VALID" }, select: { amount: true } },
+      },
     });
     if (!request) throw new HttpError(404, "Pengajuan tidak ditemukan");
     if (request.requesterId !== req.user!.id) {
@@ -62,7 +65,8 @@ lpjRouter.post(
     const totalRealisasi = roundMoney(
       body.items.reduce((sum, item) => sum + item.amount, 0)
     );
-    const diterima = toNumber(request.approvedAmount ?? request.totalAmount);
+    const totalDisbursed = request.disbursements.reduce((sum, entry) => sum + toNumber(entry.amount), 0);
+    const diterima = totalDisbursed > 0 ? totalDisbursed : toNumber(request.approvedAmount ?? request.totalAmount);
     const sisaDana = roundMoney(diterima - totalRealisasi);
 
     const items = body.items.map((item, index) => ({

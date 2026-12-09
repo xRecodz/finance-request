@@ -43,6 +43,18 @@ function canActAsApprover(user: AuthedRequest["user"], request: LoadedRequest) {
   return request.approverId === user!.id;
 }
 
+export function canForceApproveManager(
+  user: AuthedRequest["user"],
+  request: Pick<LoadedRequest, "approverId" | "disbursementOfficerId">
+): boolean {
+  if (!user) return false;
+  if (user.role === UserRole.ADMIN) return true;
+  if (user.role === UserRole.MANAGER) return false;
+  const isAssignedApproverOrOfficer =
+    request.disbursementOfficerId === user.id || request.approverId === user.id;
+  return isAssignedApproverOrOfficer && (user.canDisburse || user.role === UserRole.APPROVER);
+}
+
 function assertCanManageDisbursement(user: AuthedRequest["user"], request: LoadedRequest): void {
   if (user!.role === UserRole.ADMIN) return;
   if (request.workflowVersion >= 2) {
@@ -229,6 +241,85 @@ const rejectSchema = z.object({
   note: z.string().trim().min(3, "Alasan penolakan wajib diisi"),
 });
 
+export const forceApproveManagerSchema = z.object({
+  approvedAmount: z.coerce.number().min(0).optional(),
+  note: z.string().trim().min(3, "Alasan paksa approve manager wajib diisi (minimal 3 karakter)"),
+});
+
+/** Paksa approve tahap manager oleh pihak approver / petugas pencairan (mis. manager lama merespons / dana sudah dicairkan). */
+approvalsRouter.post(
+  "/:id/force-approve-manager",
+  asyncHandler<AuthedRequest>(async (req, res) => {
+    const body = forceApproveManagerSchema.parse(req.body);
+    const request = await findAssignedRequest(req.params.id, req.user);
+
+    if (request.status !== RequestStatus.MENUNGGU_MANAGER) {
+      throw new HttpError(409, "Pengajuan tidak sedang menunggu approval manager");
+    }
+    if (!canForceApproveManager(req.user, request)) {
+      throw new HttpError(403, "Hanya pihak approver atau petugas pencairan yang dapat melakukan paksa approve manager");
+    }
+
+    const requested = toNumber(request.totalAmount);
+    const approvedAmount = body.approvedAmount ?? requested;
+    if (approvedAmount > requested) {
+      throw new HttpError(400, "Nominal disetujui tidak boleh melebihi nominal pengajuan");
+    }
+
+    const managerName = request.manager?.name || "Manager";
+    const logNote = `Paksa approve manager oleh ${req.user!.name} (melewati ${managerName}). Alasan: ${body.note}`;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await claimPendingDecision(tx, request, RequestStatus.DISETUJUI);
+      return tx.request.update({
+        where: { id: request.id },
+        data: {
+          status: RequestStatus.DISETUJUI,
+          approvedAmount: new Prisma.Decimal(approvedAmount),
+          decidedAt: new Date(),
+          decisionNote: `[Paksa Approve Manager] ${body.note}`,
+          logs: {
+            create: {
+              actorId: req.user!.id,
+              action: "FORCE_MANAGER_APPROVE",
+              fromStatus: RequestStatus.MENUNGGU_MANAGER,
+              toStatus: RequestStatus.DISETUJUI,
+              note: logNote,
+            },
+          },
+        },
+        include: requestDetailInclude,
+      });
+    });
+
+    notify({
+      userId: updated.requesterId,
+      title: "Pengajuan disetujui (Paksa Approve Manager)",
+      body: `${updated.number} di-approve paksa oleh ${req.user!.name} tanpa menunggu manager sebesar ${formatRupiah(approvedAmount)}. Alasan: ${body.note}`,
+      requestId: updated.id,
+    });
+    if (request.managerId && request.managerId !== req.user!.id) {
+      notify({
+        userId: request.managerId,
+        title: "Pengajuan di-approve paksa oleh approver/pencairan",
+        body: `${updated.number} dari ${updated.requester.name} di-approve paksa oleh ${req.user!.name}. Alasan: ${body.note}`,
+        requestId: updated.id,
+      });
+    }
+
+    logActivity({
+      actorId: req.user!.id,
+      action: "FORCE_MANAGER_APPROVE",
+      entity: "Request",
+      entityId: updated.id,
+      detail: `${updated.number} — melewati ${managerName}: ${body.note}`,
+      ip: req.ip,
+    });
+
+    res.json({ data: serializeRequestDetail(updated) });
+  })
+);
+
 approvalsRouter.post(
   "/:id/reject",
   asyncHandler<AuthedRequest>(async (req, res) => {
@@ -360,9 +451,15 @@ approvalsRouter.post(
     if (request.status !== RequestStatus.DISETUJUI) {
       throw new HttpError(409, "Dana hanya bisa dicairkan untuk pengajuan yang sudah disetujui");
     }
-    const amount = body.amount ?? toNumber(request.approvedAmount ?? request.totalAmount);
+    const requested = toNumber(request.totalAmount);
     const maximum = toNumber(request.approvedAmount ?? request.totalAmount);
-    if (amount !== maximum) throw new HttpError(400, "Nominal pencairan harus sama dengan nominal yang disetujui. Pencairan bertahap belum tersedia.");
+    const amount = body.amount ?? maximum;
+    if (amount <= 0) {
+      throw new HttpError(400, "Nominal pencairan harus lebih dari 0");
+    }
+    if (amount > maximum) {
+      throw new HttpError(400, "Nominal pencairan tidak boleh melebihi nominal yang disetujui");
+    }
 
     const disbursedAt = body.disbursedAt ?? new Date();
     const lpjDueDate = new Date(disbursedAt);
@@ -371,6 +468,12 @@ approvalsRouter.post(
     const file = req.file;
     if (!file) throw new HttpError(400, "Bukti transfer wajib dilampirkan sebelum menandai sudah ditransfer");
     await saveTransferProof(request, req.user!.id, file);
+
+    const amountNote =
+      amount !== requested
+        ? `Dana ditransfer sebesar ${formatRupiah(amount)} (diajukan ${formatRupiah(requested)})`
+        : `Dana ditransfer sebesar ${formatRupiah(amount)}`;
+    const defaultDisburseNote = `${amountNote}${body.disbursementRef ? ` — ref ${body.disbursementRef}` : ""}`;
 
     const updated = await prisma.$transaction(async (tx) => {
       const claimed = await tx.request.updateMany({
@@ -396,7 +499,7 @@ approvalsRouter.post(
             action: "DISBURSE",
             fromStatus: request.status,
             toStatus: RequestStatus.DICAIRKAN,
-            note: body.note || `Dana ditransfer${body.disbursementRef ? ` — ref ${body.disbursementRef}` : ""}`,
+            note: body.note ? `${amountNote} · ${body.note}` : defaultDisburseNote,
           },
         },
       },

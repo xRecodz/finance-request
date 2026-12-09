@@ -42,6 +42,10 @@ export const requestListInclude = {
   manager: { select: userBriefSelect },
   approver: { select: userBriefSelect },
   disbursementOfficer: { select: userBriefSelect },
+  disbursements: {
+    where: { status: "VALID" },
+    select: { amount: true, status: true },
+  },
   category: { select: { id: true, code: true, name: true, opwil: true } },
   lpj: { select: { id: true, status: true, submittedAt: true } },
   _count: { select: { items: true, attachments: true } },
@@ -84,6 +88,23 @@ export const DISBURSED_STATUSES: RequestStatus[] = [
   RequestStatus.SELESAI,
 ];
 
+/** Hitung nominal dana yang benar-benar dicairkan (null jika belum dicairkan). */
+export function computeDisbursedAmount(row: {
+  status: RequestStatus;
+  totalAmount: Prisma.Decimal | number | string;
+  approvedAmount: Prisma.Decimal | number | string | null;
+  disbursements?: Array<{ amount: Prisma.Decimal | number | string; status?: string }>;
+}): number | null {
+  const validEntries = (row.disbursements || []).filter((entry) => !entry.status || entry.status === "VALID");
+  if (validEntries.length > 0) {
+    return validEntries.reduce((sum, entry) => sum + toNumber(entry.amount), 0);
+  }
+  if (DISBURSED_STATUSES.includes(row.status)) {
+    return toNumber(row.approvedAmount ?? row.totalAmount);
+  }
+  return null;
+}
+
 export function serializeRequestList(row: RequestListRow) {
   return {
     id: row.id,
@@ -97,6 +118,7 @@ export function serializeRequestList(row: RequestListRow) {
     statusLabel: STATUS_LABEL[row.status],
     totalAmount: toNumber(row.totalAmount),
     approvedAmount: toNumberOrNull(row.approvedAmount),
+    disbursedAmount: computeDisbursedAmount(row),
     neededDate: row.neededDate,
     submittedAt: row.submittedAt,
     decidedAt: row.decidedAt,
@@ -129,6 +151,7 @@ export function serializeRequestDetail(row: RequestDetail) {
     statusLabel: STATUS_LABEL[row.status],
     totalAmount: toNumber(row.totalAmount),
     approvedAmount: toNumberOrNull(row.approvedAmount),
+    disbursedAmount: computeDisbursedAmount(row),
     neededDate: row.neededDate,
     bankName: row.bankName,
     bankAccountNumber: row.bankAccountNumber,

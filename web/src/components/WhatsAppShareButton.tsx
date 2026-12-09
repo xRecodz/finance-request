@@ -22,11 +22,21 @@ function statusSentence(data: RequestRow): string {
 
 function shareText(data: RequestRow): string {
   const origin = typeof window === "undefined" ? "https://pengajuan.slcorp.or.id" : window.location.origin;
-  const amount = data.approvedAmount ?? data.totalAmount;
+  const amountLines =
+    data.disbursedAmount != null && data.disbursedAmount !== data.totalAmount
+      ? [
+          `Dana Diajukan: ${formatRupiah(data.totalAmount)}`,
+          `Dana Dicairkan: ${formatRupiah(data.disbursedAmount)}`,
+        ]
+      : [
+          `${data.disbursedAmount != null ? "Dana Dicairkan" : "Nominal"}: ${formatRupiah(
+            data.disbursedAmount ?? data.approvedAmount ?? data.totalAmount
+          )}`,
+        ];
   return [
     `FYI, Pengajuan ${data.number} — ${data.title} ${statusSentence(data)}.`,
     `Pemohon: ${data.requester.name}`,
-    `Nominal: ${formatRupiah(amount)}`,
+    ...amountLines,
     `Info lebih lanjut bisa cek ${origin}`,
   ].join("\n");
 }

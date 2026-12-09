@@ -214,9 +214,10 @@ export default function PemohonRequestsPage() {
                 </th>
                 <th>
                   <button type="button" className="font-inherit hover:text-sli-ink" onClick={() => toggleSort("totalAmount")}>
-                    Nominal{sortMark("totalAmount")}
+                    Dana Diajukan{sortMark("totalAmount")}
                   </button>
                 </th>
+                <th>Dana Dicairkan</th>
                 <th>
                   <button type="button" className="font-inherit hover:text-sli-ink" onClick={() => toggleSort("submittedAt")}>
                     Tanggal{sortMark("submittedAt")}
@@ -240,7 +241,23 @@ export default function PemohonRequestsPage() {
                   <td>
                     <StatusBadge status={row.status} label={row.statusLabel} />
                   </td>
-                  <td>{formatRupiah(row.totalAmount)}</td>
+                  <td className="font-medium text-sli-ink">{formatRupiah(row.totalAmount)}</td>
+                  <td>
+                    {row.disbursedAmount != null ? (
+                      <div>
+                        <span className="font-semibold text-emerald-700">
+                          {formatRupiah(row.disbursedAmount)}
+                        </span>
+                        {row.disbursedAmount !== row.totalAmount ? (
+                          <span className="block text-[11px] font-medium text-amber-700">
+                            Selisih {formatRupiah(row.disbursedAmount - row.totalAmount)}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-sli-muted">Belum cair</span>
+                    )}
+                  </td>
                   <td>{formatDate(row.createdAt)}</td>
                   <td className="text-right">
                     {row.status === "DRAFT" || row.status === "REVISI" ? (
@@ -256,7 +273,7 @@ export default function PemohonRequestsPage() {
               ))}
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-sli-muted">
+                  <td colSpan={10} className="text-sli-muted">
                     Tidak ada data.
                   </td>
                 </tr>

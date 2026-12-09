@@ -9,12 +9,14 @@
  */
 export const MANAGER_NIPS = {
   MARKETING: "1306.1.81.00690",
-  /** Ega Hardianto — Finance */
+  /** Ega Hardianto — Finance / IC */
   FINANCE: "1805.1.81.03499",
   /** Sari Kumala Dewi — GA + HRD (juga APPROVER Sekretariat) */
   GA_HRD: "1109.0.86.00052",
-  /** Muhammad Handoyo — IT + Accounting + Audit */
+  /** Muhammad Handoyo — IT + Audit + Finance + Accounting */
   IT_ACC_AUDIT: "1511.1.77.00020",
+  /** Ani Maslaah — penyetuju alternatif untuk IT + Audit + Finance */
+  IT_AUDIT_FINANCE_ALT: "1407.0.82.00080",
 } as const;
 
 export const BUSINESS_ROLE_MANAGER_NIPS: Record<string, string> = {
@@ -24,8 +26,18 @@ export const BUSINESS_ROLE_MANAGER_NIPS: Record<string, string> = {
   IT: MANAGER_NIPS.IT_ACC_AUDIT,
   ACCOUNTING: MANAGER_NIPS.IT_ACC_AUDIT,
   AUDIT: MANAGER_NIPS.IT_ACC_AUDIT,
-  FINANCE: MANAGER_NIPS.FINANCE,
+  FINANCE: MANAGER_NIPS.IT_ACC_AUDIT,
   IC: MANAGER_NIPS.FINANCE,
+};
+
+/**
+ * Divisi yang pemohonnya dapat memilih penyetuju saat membuat pengajuan.
+ * Urutan menentukan pilihan default pertama.
+ */
+export const BUSINESS_ROLE_MANAGER_OPTIONS: Record<string, readonly string[]> = {
+  IT: [MANAGER_NIPS.IT_ACC_AUDIT, MANAGER_NIPS.IT_AUDIT_FINANCE_ALT],
+  AUDIT: [MANAGER_NIPS.IT_ACC_AUDIT, MANAGER_NIPS.IT_AUDIT_FINANCE_ALT],
+  FINANCE: [MANAGER_NIPS.IT_ACC_AUDIT, MANAGER_NIPS.IT_AUDIT_FINANCE_ALT],
 };
 
 /** Exact match pada User.department (case-sensitive setelah trim). */

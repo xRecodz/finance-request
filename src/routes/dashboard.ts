@@ -146,14 +146,41 @@ dashboardRouter.get(
     const peerIds = historyPeers.map((row) =>
       "requesterId" in row ? (row as { requesterId: string }).requesterId : (row as { approverId: string }).approverId
     );
+    const isRequesterPeer = historyPeers.length > 0 && "requesterId" in historyPeers[0];
 
-    const peers = peerIds.length
-      ? await prisma.user.findMany({
-          where: { id: { in: peerIds } },
-          select: { id: true, nip: true, name: true, department: true, position: true },
-        })
-      : [];
+    const [peers, peerDisbursements] = await Promise.all([
+      peerIds.length
+        ? prisma.user.findMany({
+            where: { id: { in: peerIds } },
+            select: { id: true, nip: true, name: true, department: true, position: true },
+          })
+        : [],
+      peerIds.length
+        ? prisma.disbursement.findMany({
+            where: {
+              status: "VALID",
+              ...(from || to
+                ? { disbursedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: endOfDay(to) } : {}) } }
+                : {}),
+              request: {
+                is: isRequesterPeer
+                  ? { ...where, createdAt: undefined, requesterId: { in: peerIds } }
+                  : { requesterId: user.id, approverId: { in: peerIds } },
+              },
+            },
+            select: {
+              amount: true,
+              request: { select: { requesterId: true, approverId: true } },
+            },
+          })
+        : [],
+    ]);
     const peerMap = new Map(peers.map((p) => [p.id, p]));
+    const peerDisbursedMap = new Map<string, number>();
+    for (const entry of peerDisbursements) {
+      const peerId = isRequesterPeer ? entry.request.requesterId : entry.request.approverId;
+      peerDisbursedMap.set(peerId, (peerDisbursedMap.get(peerId) ?? 0) + toNumber(entry.amount));
+    }
 
     const statusChart = byStatus.map((row) => ({
       status: row.status,
@@ -185,18 +212,20 @@ dashboardRouter.get(
       take: 5000,
     });
 
-    const monthMap = new Map<string, { count: number; totalAmount: number; approvedAmount: number }>();
+    const monthMap = new Map<string, { count: number; totalAmount: number; approvedAmount: number; disbursedAmount: number }>();
     for (const row of recentForChart) {
       const month = `${row.createdAt.getFullYear()}-${String(row.createdAt.getMonth() + 1).padStart(2, "0")}`;
-      const bucket = monthMap.get(month) ?? { count: 0, totalAmount: 0, approvedAmount: 0 };
+      const bucket = monthMap.get(month) ?? { count: 0, totalAmount: 0, approvedAmount: 0, disbursedAmount: 0 };
       bucket.count += 1;
       bucket.totalAmount += toNumber(row.totalAmount);
       monthMap.set(month, bucket);
     }
     for (const payment of paymentsForChart) {
       const month = `${payment.disbursedAt.getFullYear()}-${String(payment.disbursedAt.getMonth() + 1).padStart(2, "0")}`;
-      const bucket = monthMap.get(month) ?? { count: 0, totalAmount: 0, approvedAmount: 0 };
-      bucket.approvedAmount += toNumber(payment.amount);
+      const bucket = monthMap.get(month) ?? { count: 0, totalAmount: 0, approvedAmount: 0, disbursedAmount: 0 };
+      const amt = toNumber(payment.amount);
+      bucket.approvedAmount += amt;
+      bucket.disbursedAmount += amt;
       monthMap.set(month, bucket);
     }
     const monthlyChart = [...monthMap.entries()]
@@ -204,6 +233,7 @@ dashboardRouter.get(
       .slice(-12)
       .map(([month, value]) => ({ month, ...value }));
 
+    const requestedNominal = byStatus.reduce((s, r) => s + toNumber(r._sum.totalAmount ?? 0), 0);
     const disbursedNominal = toNumber(amountAgg._sum.amount ?? 0);
 
     res.json({
@@ -213,6 +243,7 @@ dashboardRouter.get(
           pending: pendingCount,
           missingLpj: missingLpjCount,
           disbursedCount: amountAgg._count._all,
+          requestedNominal,
           disbursedNominal,
         },
         statusChart,
@@ -226,6 +257,7 @@ dashboardRouter.get(
             user: peerMap.get(id) ?? { id, nip: "-", name: "Tidak diketahui" },
             count: row._count._all,
             totalAmount: toNumber(row._sum.totalAmount ?? 0),
+            disbursedAmount: peerDisbursedMap.get(id) ?? 0,
           };
         }),
       },
