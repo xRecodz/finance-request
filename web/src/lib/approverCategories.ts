@@ -7,4 +7,4 @@ export const APPROVER_CATEGORY_NIPS = {
 
 export type CategoryMode = "outlet" | "head_office";
 
-export type SekretariatDest = "HO" | "OUTLET";
+export type SekretariatDest = "HO" | "OUTLET" | "YAYASAN_MASJID" | "IC";

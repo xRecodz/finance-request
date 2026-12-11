@@ -2,6 +2,7 @@ export type Portal = "PEMOHON" | "APPROVAL" | "IT";
 
 export type UserRole = "PEMOHON" | "APPROVER" | "MANAGER" | "ADMIN" | "IT" | "VERIFIER_LPJ";
 export type ApproverTrack = "DIREKTUR" | "FINANCE";
+export type RequestDestination = "HO" | "OUTLET" | "YAYASAN_MASJID" | "IC";
 export type Opwil = "OPWIL_1" | "OPWIL_2";
 
 export function homePathForRole(role: UserRole): string {
@@ -76,7 +77,7 @@ export type RequestRow = {
   title: string;
   type: string;
   track: ApproverTrack;
-  destination?: "HO" | "OUTLET" | null;
+  destination?: RequestDestination | null;
   workflowVersion?: number;
   status: string;
   statusLabel: string;
@@ -197,5 +198,5 @@ export type BusinessRoleOption = {
   name: string;
   supervisorLabel: string;
   defaultTrack: ApproverTrack;
-  defaultDestination: "HO" | "OUTLET";
+  defaultDestination: RequestDestination;
 };

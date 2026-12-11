@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { outletCode } from "../lib/outlets";
 import { resolveManagerOptionsForBusinessRole } from "../lib/manager";
-import { resolveDisbursementOfficer } from "../lib/routing";
+import { parseDestination, resolveDisbursementOfficer } from "../lib/routing";
 import {
   AuthedRequest,
   requireAuth,
@@ -27,7 +27,7 @@ metaRouter.get("/business-roles", asyncHandler(async (_req, res) => {
 
 metaRouter.get("/disbursement-preview", asyncHandler<AuthedRequest>(async (req, res) => {
   const track = req.query.track === "FINANCE" ? "FINANCE" : "DIREKTUR";
-  const destination = req.query.destination === "OUTLET" ? "OUTLET" : "HO";
+  const destination = parseDestination(req.query.destination, "HO");
   try {
     const officer = await resolveDisbursementOfficer(track, destination);
     res.json({ data: { id: officer.id, nip: officer.nip, name: officer.name } });

@@ -2,13 +2,25 @@ import { ApproverTrack, CategoryKind } from "@prisma/client";
 import { prisma } from "./prisma";
 import { HttpError } from "../middleware/errorHandler";
 
-export type Destination = "HO" | "OUTLET";
+export const DESTINATIONS = ["HO", "OUTLET", "YAYASAN_MASJID", "IC"] as const;
+export type Destination = (typeof DESTINATIONS)[number];
 
-const DEFAULT_OFFICER_NIPS: Record<string, string> = {
+export function parseDestination(value: unknown, fallback: Destination = "HO"): Destination {
+  if (typeof value === "string" && (DESTINATIONS as readonly string[]).includes(value)) {
+    return value as Destination;
+  }
+  return fallback;
+}
+
+export const DEFAULT_OFFICER_NIPS: Record<string, string> = {
   "FINANCE:HO": "1906.0.96.05580",
   "FINANCE:OUTLET": "1512.0.94.01171",
+  "FINANCE:YAYASAN_MASJID": "1512.0.94.01171",
+  "FINANCE:IC": "1512.0.94.01171",
   "DIREKTUR:HO": "1109.0.86.00052",
   "DIREKTUR:OUTLET": "1109.0.86.00052",
+  "DIREKTUR:YAYASAN_MASJID": "1109.0.86.00052",
+  "DIREKTUR:IC": "1109.0.86.00052",
 };
 
 export async function resolveDisbursementOfficer(track: ApproverTrack, destination: Destination) {
@@ -33,8 +45,8 @@ export async function validateDestinationCategory(destination: Destination, cate
   if (destination === "OUTLET" && category.kind !== CategoryKind.OUTLET) {
     throw new HttpError(400, "Tujuan Outlet harus memakai kategori outlet");
   }
-  if (destination === "HO" && category.kind !== CategoryKind.STANDARD) {
-    throw new HttpError(400, "Tujuan Head Office harus memakai kategori Head Office");
+  if (destination !== "OUTLET" && category.kind !== CategoryKind.STANDARD) {
+    throw new HttpError(400, "Tujuan ini harus memakai kategori non-outlet");
   }
   return category;
 }

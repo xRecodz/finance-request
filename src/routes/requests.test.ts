@@ -4,6 +4,7 @@ import { requestBodySchema, skipsManagerApproval } from "./requests";
 import { canForceApproveManager, forceApproveManagerSchema } from "./approvals";
 import { computeDisbursedAmount } from "../lib/requestView";
 import { BUSINESS_ROLE_MANAGER_OPTIONS, MANAGER_NIPS, managerNipsFromMap } from "../lib/managerMap";
+import { DEFAULT_OFFICER_NIPS, parseDestination } from "../lib/routing";
 
 const base = { type: "DANA", track: "FINANCE", destination: "HO" };
 
@@ -194,5 +195,28 @@ describe("pembedaan dana diajukan dan dicairkan", () => {
         disbursements: [{ amount: 850000, status: "VALID" }],
       })
     ).toBe(850000);
+  });
+});
+
+describe("tujuan pengajuan Yayasan & Masjid dan IC", () => {
+  it("menerima destination YAYASAN_MASJID dan IC pada skema pengajuan", () => {
+    for (const destination of ["YAYASAN_MASJID", "IC"] as const) {
+      const result = requestBodySchema.safeParse({
+        ...base,
+        destination,
+        categoryId: "category-1",
+        title: `Pengajuan ${destination}`,
+        purpose: "Kebutuhan operasional",
+        items: [{ name: "Kebutuhan", quantity: 1, unit: "paket", unitPrice: 250000 }],
+        submit: true,
+      });
+      expect(result.success).toBe(true);
+      expect(parseDestination(destination)).toBe(destination);
+    }
+  });
+
+  it("mengarahkan pencairan Finance untuk Yayasan & Masjid dan IC ke Bu Belly", () => {
+    expect(DEFAULT_OFFICER_NIPS["FINANCE:YAYASAN_MASJID"]).toBe("1512.0.94.01171");
+    expect(DEFAULT_OFFICER_NIPS["FINANCE:IC"]).toBe("1512.0.94.01171");
   });
 });

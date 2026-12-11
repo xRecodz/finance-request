@@ -190,10 +190,12 @@ export function RequestForm({ mode, initial, onSave }: Props) {
     const matched = categories.find((c) => c.id === initial.category?.id);
     const isOutlet =
       Boolean(initial.category.code?.startsWith("OUT_")) || matched?.kind === "OUTLET";
-    setDest(isOutlet ? "OUTLET" : "HO");
+    if (!initial.destination) {
+      setDest(isOutlet ? "OUTLET" : "HO");
+    }
     const nextOpwil = initial.category.opwil || matched?.opwil;
     if (nextOpwil === "OPWIL_1" || nextOpwil === "OPWIL_2") setOpwil(nextOpwil);
-  }, [mode, initial?.category, categories]);
+  }, [mode, initial?.category, initial?.destination, categories]);
 
   const total = items.reduce(
     (sum, item) => sum + (parseLocaleNumber(item.quantity) || 0) * (parseLocaleNumber(item.unitPrice) || 0),
@@ -393,6 +395,12 @@ export function RequestForm({ mode, initial, onSave }: Props) {
             <option value="HO">
               Head Office
             </option>
+            <option value="YAYASAN_MASJID">
+              Yayasan &amp; Masjid
+            </option>
+            <option value="IC">
+              IC
+            </option>
           </select>
           <p className="mt-1 text-xs text-sli-muted">
             {track === "DIREKTUR"
@@ -401,6 +409,10 @@ export function RequestForm({ mode, initial, onSave }: Props) {
                 ? "Opening Outlet langsung masuk ke Finance tanpa approval manager."
               : dest === "OUTLET"
                 ? "Setelah manager menyetujui, Finance Outlet mencairkan pengajuan."
+              : dest === "YAYASAN_MASJID"
+                ? "Setelah manager menyetujui, Finance Yayasan & Masjid mencairkan pengajuan."
+              : dest === "IC"
+                ? "Setelah manager menyetujui, Finance IC mencairkan pengajuan."
                 : "Setelah manager menyetujui, Finance Head Office mencairkan pengajuan."}
           </p>
         </label>
@@ -430,7 +442,7 @@ export function RequestForm({ mode, initial, onSave }: Props) {
 
         <label className="block">
           <span className="mb-1.5 block text-sm font-semibold">
-            {categoryMode === "outlet" ? "Outlet" : "Kategori (Head Office)"}
+            {categoryMode === "outlet" ? "Outlet" : dest === "HO" ? "Kategori (Head Office)" : "Kategori"}
           </span>
           {categoryMode === "outlet" ? (
             opwil ? (

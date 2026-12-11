@@ -83,6 +83,19 @@ export function trackLabel(track: string): string {
   return track === "DIREKTUR" ? "Sekretariat" : "Finance";
 }
 
+export function destinationLabel(destination?: string | null): string {
+  switch (destination) {
+    case "OUTLET":
+      return "Outlet";
+    case "YAYASAN_MASJID":
+      return "Yayasan & Masjid";
+    case "IC":
+      return "IC";
+    default:
+      return "Head Office";
+  }
+}
+
 /** Opwil = Operasi Wilayah. */
 export function opwilLabel(opwil?: string | null): string {
   if (opwil === "OPWIL_1") return "Opwil 1";

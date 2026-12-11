@@ -10,7 +10,7 @@ import {
 import { z } from "zod";
 import { logActivity } from "../lib/activity";
 import { resolveManagerForBusinessRole } from "../lib/manager";
-import { resolveDisbursementOfficer, validateDestinationCategory, type Destination } from "../lib/routing";
+import { DESTINATIONS, resolveDisbursementOfficer, validateDestinationCategory, type Destination } from "../lib/routing";
 import { formatRupiah, notify } from "../lib/notify";
 import { generateRequestNumber } from "../lib/numbering";
 import { prisma } from "../lib/prisma";
@@ -46,7 +46,7 @@ const itemSchema = z.object({
 export const requestBodySchema = z.object({
   type: z.nativeEnum(RequestType).default(RequestType.DANA),
   track: z.nativeEnum(ApproverTrack),
-  destination: z.enum(["HO", "OUTLET"]).optional(),
+  destination: z.enum(DESTINATIONS).optional(),
   approverId: z.string().optional(),
   managerId: z.string().optional().nullable(),
   categoryId: z.string().optional().nullable(),

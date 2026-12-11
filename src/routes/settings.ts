@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma";
 import { hashPassword } from "../lib/auth";
 import { BUSINESS_ROLE_MANAGER_NIPS } from "../lib/managerMap";
 import { normalizeBusinessRoleCode } from "../lib/businessRoles";
+import { DEFAULT_OFFICER_NIPS, DESTINATIONS } from "../lib/routing";
 import { AuthedRequest, requireAuth, requirePasswordChanged, requireRoles } from "../middleware/auth";
 import { HttpError, asyncHandler } from "../middleware/errorHandler";
 import { logActivity } from "../lib/activity";
@@ -97,12 +98,7 @@ settingsRouter.put("/reroute-request", asyncHandler<AuthedRequest>(async (req, r
   res.json({ message: `Pengajuan ${row.number} dialihkan ke ${target.name}` });
 }));
 
-const defaultOfficers: Record<string, string> = {
-  "FINANCE:HO": "1906.0.96.05580",
-  "FINANCE:OUTLET": "1512.0.94.01171",
-  "DIREKTUR:HO": "1109.0.86.00052",
-  "DIREKTUR:OUTLET": "1109.0.86.00052",
-};
+const defaultOfficers = DEFAULT_OFFICER_NIPS;
 
 settingsRouter.get("/", asyncHandler<AuthedRequest>(async (_req, res) => {
   const [managerRoutes, payoutRoutes, users, businessRoles, categories] = await Promise.all([
@@ -130,7 +126,7 @@ const businessRoleCreateSchema = z.object({
   name: z.string().trim().min(2).max(80),
   supervisorLabel: z.string().trim().min(2).max(40).default("Manager"),
   defaultTrack: z.nativeEnum(ApproverTrack).default(ApproverTrack.FINANCE),
-  defaultDestination: z.enum(["HO", "OUTLET"]).default("HO"),
+  defaultDestination: z.enum(DESTINATIONS).default("HO"),
   sortOrder: z.coerce.number().int().min(0).max(9999).default(500),
 });
 
@@ -233,7 +229,7 @@ settingsRouter.put("/manager-route", asyncHandler<AuthedRequest>(async (req, res
 }));
 
 settingsRouter.put("/payout-route", asyncHandler<AuthedRequest>(async (req, res) => {
-  const body = z.object({ track: z.nativeEnum(ApproverTrack), destination: z.enum(["HO", "OUTLET"]), officerNip: z.string().trim().min(3) }).parse(req.body);
+  const body = z.object({ track: z.nativeEnum(ApproverTrack), destination: z.enum(DESTINATIONS), officerNip: z.string().trim().min(3) }).parse(req.body);
   const officer = await prisma.user.findUnique({ where: { nip: body.officerNip } });
   if (!officer?.isActive) throw new HttpError(400, "NIP petugas tidak ditemukan atau tidak aktif");
   await prisma.disbursementRoute.upsert({ where: { track_destination: { track: body.track, destination: body.destination } }, create: { track: body.track, destination: body.destination, officerId: officer.id }, update: { officerId: officer.id, isActive: true } });
